@@ -100,8 +100,24 @@ def login():
         f'<div style="color:#e74c3c;font-size:13px;margin-top:12px">{err}</div>' if err else "")
     return Response(html, mimetype="text/html")
 
+# Cookie входа не уходит с чужих сайтов (Firefox и старые браузеры по умолчанию его отправляют),
+# а запросы, которые что-то делают или отдают данные, принимаются только со своей страницы:
+# иначе открытый сайт мог бы от имени вошедшего пользователя дать боту команду на этом ПК.
+app.config.update(SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_HTTPONLY=True)
+
+
+def _cross_site():
+    """True для запроса браузера с чужого сайта (Sec-Fetch-Site), кроме перехода по ссылке (GET-навигации)."""
+    site = request.headers.get("Sec-Fetch-Site")
+    if site is None or site in ("same-origin", "none"):
+        return False
+    return request.method != "GET" or request.path.startswith("/api/")
+
+
 @app.before_request
 def _require_auth():
+    if _cross_site():
+        return Response("Запрос с чужого сайта отклонён", 403)
     if request.path in ("/login", "/icon.png", "/manifest.json"):
         return
     if not session.get("auth"):
