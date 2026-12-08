@@ -57,3 +57,6 @@ chroma_db/
 *.zip
 *.7z
 *.rar
+
+# the encrypted password vault (vault.py) and its web password: never commit
+vault.enc
